@@ -1,0 +1,11 @@
+{
+  "name": "marvin",
+  "displayName": "Marvin Companion",
+  "version": "0.2.0",
+  "description": "Connects Antigravity to an M5Stack CoreS3 / M5StickS3 personal desk companion over BLE for live animated expressions, local voice interaction, touch/button milestone reviews, and live settings control.",
+  "suggestedPrompts": [
+    "Check Marvin companion status, battery level, and current settings",
+    "Switch Marvin's face theme to marvin, set volume to 170, and say hello",
+    "Run the test suite and ask me for review on Marvin when finished"
+  ]
+}

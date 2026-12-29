@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "marvin": {
+      "command": "python3",
+      "args": ["${PLUGIN_ROOT}/mcp/mcp_server.py"],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}

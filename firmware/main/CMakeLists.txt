@@ -1,0 +1,24 @@
+idf_component_register(
+    SRCS
+        "app_main.cpp"
+        "ble_service.cpp"
+        "audio_engine.cpp"
+        "power_mgr.cpp"
+        "ui_controller.cpp"
+        "faces/face_manager.cpp"
+        "faces/face_cyber_bot.cpp"
+        "faces/face_marvin.cpp"
+        "faces/face_pixel_buddy.cpp"
+        "faces/face_orb_wave.cpp"
+    INCLUDE_DIRS
+        "."
+        "faces"
+    REQUIRES
+        m5unified
+        m5gfx
+        bt
+        nvs_flash
+        esp_pm
+        esp_timer
+        json
+)

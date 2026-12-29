@@ -1,0 +1,485 @@
+{
+  "name": "marvin-cores3-protocol",
+  "version": "1.0.0",
+  "description": "Canonical BLE, IMA-ADPCM audio, face/expression, and Host HTTP IPC protocol specification for the Marvin M5Stack CoreS3 Antigravity Companion.",
+  "ble": {
+    "device_name": "Marvin-CoreS3",
+    "mtu_preferred": 512,
+    "mtu_minimum": 247,
+    "service_uuid": "7b5e0001-4d61-7276-696e-416779424c45",
+    "characteristics": {
+      "CTRL_RX": {
+        "uuid": "7b5e0002-4d61-7276-696e-416779424c45",
+        "direction": "host_to_device",
+        "properties": ["write", "write_without_response"],
+        "encoding": "chunked_utf8_json",
+        "description": "Control messages from host daemon to CoreS3."
+      },
+      "CTRL_TX": {
+        "uuid": "7b5e0003-4d61-7276-696e-416779424c45",
+        "direction": "device_to_host",
+        "properties": ["notify"],
+        "encoding": "chunked_utf8_json",
+        "description": "Control events and user interactions from CoreS3 to host daemon."
+      },
+      "AUDIO_UP": {
+        "uuid": "7b5e0004-4d61-7276-696e-416779424c45",
+        "direction": "device_to_host",
+        "properties": ["notify"],
+        "encoding": "ima_adpcm_packet",
+        "description": "Microphone speech packets streamed from CoreS3 to host daemon."
+      },
+      "AUDIO_DOWN": {
+        "uuid": "7b5e0005-4d61-7276-696e-416779424c45",
+        "direction": "host_to_device",
+        "properties": ["write_without_response"],
+        "encoding": "ima_adpcm_packet",
+        "description": "TTS audio packets streamed from host daemon to CoreS3 speaker."
+      },
+      "STATUS": {
+        "uuid": "7b5e0006-4d61-7276-696e-416779424c45",
+        "direction": "device_to_host",
+        "properties": ["read", "notify"],
+        "encoding": "utf8_json",
+        "description": "Device telemetry snapshot (battery_pct, charging, muted, theme, expression, screen_on, volume, brightness, auto_rotate, rotation)."
+      }
+    },
+    "connection_intervals_ms": {
+      "active": {
+        "min_ms": 15,
+        "max_ms": 30,
+        "slave_latency": 0
+      },
+      "idle": {
+        "min_ms": 100,
+        "max_ms": 200,
+        "slave_latency": 4
+      }
+    }
+  },
+  "control_framing": {
+    "header_bytes": 1,
+    "byte_0_flags": {
+      "CONT": 0,
+      "START": 1,
+      "END": 2,
+      "SINGLE": 3
+    },
+    "hex_flags": {
+      "CONT": "0x00",
+      "START": "0x01",
+      "END": "0x02",
+      "SINGLE": "0x03"
+    },
+    "payload_offset": 1,
+    "payload_encoding": "utf-8",
+    "max_chunk_payload_formula": "att_mtu - 3 - 1"
+  },
+  "audio_packet": {
+    "codec": "ima_adpcm_dvi",
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "pcm_bit_depth": 16,
+    "half_duplex_required": true,
+    "header_struct_format": "<HhBB",
+    "header_size_bytes": 6,
+    "header_fields": [
+      {
+        "name": "seq",
+        "offset": 0,
+        "size_bytes": 2,
+        "type": "uint16_le",
+        "description": "Wrapping packet sequence number starting at 0 per stream."
+      },
+      {
+        "name": "predictor",
+        "offset": 2,
+        "size_bytes": 2,
+        "type": "int16_le",
+        "description": "IMA-ADPCM predicted sample state immediately BEFORE nibble 0 of payload byte 0."
+      },
+      {
+        "name": "index",
+        "offset": 4,
+        "size_bytes": 1,
+        "type": "uint8",
+        "range": [0, 88],
+        "description": "IMA-ADPCM step-size table index immediately BEFORE nibble 0 of payload byte 0."
+      },
+      {
+        "name": "reserved",
+        "offset": 5,
+        "size_bytes": 1,
+        "type": "uint8",
+        "value": 0
+      }
+    ],
+    "nibble_order": "low_then_high",
+    "target_adpcm_bytes_per_packet": 200,
+    "target_samples_per_packet": 400,
+    "target_duration_ms": 25,
+    "target_total_packet_bytes": 206,
+    "clamping": {
+      "predictor_min": -32768,
+      "predictor_max": 32767,
+      "index_min": 0,
+      "index_max": 88
+    },
+    "index_table": [
+      -1, -1, -1, -1, 2, 4, 6, 8,
+      -1, -1, -1, -1, 2, 4, 6, 8
+    ],
+    "step_table": [
+      7, 8, 9, 10, 11, 12, 13, 14, 16, 17,
+      19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+      50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
+      130, 143, 157, 173, 190, 209, 230, 253, 279, 307,
+      337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
+      876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066,
+      2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358,
+      5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899,
+      15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
+    ]
+  },
+  "themes": [
+    "cyber_bot",
+    "marvin",
+    "pixel_buddy",
+    "orb_wave"
+  ],
+  "expressions": [
+    "idle",
+    "sleepy",
+    "listening",
+    "thinking",
+    "working",
+    "speaking",
+    "review_needed",
+    "happy",
+    "error"
+  ],
+  "ctrl_rx_messages": {
+    "state": {
+      "required": ["type", "expression"],
+      "fields": {
+        "type": "state",
+        "expression": "string (enum: expressions)",
+        "status": "string (short status bar caption)",
+        "task": "string (current task or workspace title)"
+      }
+    },
+    "review_card": {
+      "required": ["type", "id", "title", "summary"],
+      "fields": {
+        "type": "review_card",
+        "id": "string (unique review identifier)",
+        "conversation_id": "string",
+        "title": "string",
+        "summary": "string",
+        "actions": "array<string> (default: [\"continue\", \"speak\", \"dismiss\"])",
+        "speak": "boolean (whether TTS audio follows)"
+      }
+    },
+    "clear_review": {
+      "required": ["type", "id"],
+      "fields": {
+        "type": "clear_review",
+        "id": "string (review id to clear, or empty to clear active card)"
+      }
+    },
+    "set_theme": {
+      "required": ["type", "theme"],
+      "fields": {
+        "type": "set_theme",
+        "theme": "string (enum: themes)"
+      }
+    },
+    "set_settings": {
+      "required": ["type"],
+      "description": "Partial live hardware settings update persisted to device NVS.",
+      "fields": {
+        "type": "set_settings",
+        "theme": "string (optional, enum: themes)",
+        "volume": "integer 0..255 (optional)",
+        "muted": "boolean (optional)",
+        "brightness": "integer 10..255 (optional)",
+        "dim_timeout_s": "integer 5..600 (optional)",
+        "sleep_timeout_s": "integer 0..1800 (optional; 0 disables auto-sleep)",
+        "auto_rotate": "boolean (optional)",
+        "rotation": "integer 0..3 (optional; applied when auto_rotate is false)",
+        "vad_silence_ms": "integer 500..4000 (optional)"
+      }
+    },
+    "audio_start": {
+      "required": ["type", "stream_id", "sample_rate"],
+      "fields": {
+        "type": "audio_start",
+        "stream_id": "integer or string",
+        "sample_rate": "integer (16000)",
+        "auto_record": "boolean (optional, default false; if true, firmware immediately opens half-duplex Mic when playback finishes)",
+        "conversation_id": "string (optional; carried into voice_start when auto_record is true)"
+      }
+    },
+    "audio_end": {
+      "required": ["type", "stream_id"],
+      "fields": {
+        "type": "audio_end",
+        "stream_id": "integer or string"
+      }
+    },
+    "toast": {
+      "required": ["type", "text"],
+      "fields": {
+        "type": "toast",
+        "text": "string"
+      }
+    },
+    "ping": {
+      "required": ["type", "ts"],
+      "fields": {
+        "type": "ping",
+        "ts": "integer (unix timestamp ms)"
+      }
+    }
+  },
+  "ctrl_tx_messages": {
+    "talk_request": {
+      "required": ["type"],
+      "description": "Sent on BtnA/face tap to request an optional short spoken listen cue (audio_start with auto_record=true) before opening the half-duplex microphone.",
+      "fields": {
+        "type": "talk_request",
+        "conversation_id": "string (optional)"
+      }
+    },
+    "voice_start": {
+      "required": ["type", "stream_id", "sample_rate"],
+      "fields": {
+        "type": "voice_start",
+        "stream_id": "integer or string",
+        "sample_rate": "integer (16000)",
+        "conversation_id": "string (optional)"
+      }
+    },
+    "voice_end": {
+      "required": ["type", "stream_id", "reason"],
+      "fields": {
+        "type": "voice_end",
+        "stream_id": "integer or string",
+        "reason": "string (vad_silence|user_tap|timeout|error)"
+      }
+    },
+    "voice_cancel": {
+      "required": ["type", "stream_id"],
+      "fields": {
+        "type": "voice_cancel",
+        "stream_id": "integer or string"
+      }
+    },
+    "review_action": {
+      "required": ["type", "id", "action"],
+      "fields": {
+        "type": "review_action",
+        "id": "string",
+        "conversation_id": "string",
+        "action": "string (continue|speak|dismiss)",
+        "text": "string (optional user note)"
+      }
+    },
+    "theme_changed": {
+      "required": ["type", "theme"],
+      "fields": {
+        "type": "theme_changed",
+        "theme": "string (enum: themes)"
+      }
+    },
+    "mute_changed": {
+      "required": ["type", "muted"],
+      "fields": {
+        "type": "mute_changed",
+        "muted": "boolean"
+      }
+    },
+    "wake": {
+      "required": ["type"],
+      "fields": {
+        "type": "wake"
+      }
+    },
+    "pong": {
+      "required": ["type", "ts"],
+      "fields": {
+        "type": "pong",
+        "ts": "integer (echoed from ping)"
+      }
+    }
+  },
+  "daemon_http_ipc": {
+    "default_url": "http://127.0.0.1:7742",
+    "env_var": "MARVIN_DAEMON_URL",
+    "endpoints": {
+      "GET /health": {
+        "response": {
+          "ok": "boolean",
+          "ble_connected": "boolean",
+          "device_state": "object",
+          "active_conversation_id": "string|null",
+          "pending_reviews": "integer"
+        }
+      },
+      "GET /api/status": {
+        "response": {
+          "ok": "boolean",
+          "ble_connected": "boolean",
+          "mode": "string (interactive|buddy)",
+          "theme": "string (enum: themes)",
+          "expression": "string (enum: expressions)",
+          "muted": "boolean",
+          "device_state": "object",
+          "active_conversation_id": "string|null",
+          "pending_reviews": "array<object>",
+          "conversations_summary": "object"
+        }
+      },
+      "POST /api/event": {
+        "description": "Receives Antigravity lifecycle hook events and returns immediately (<50ms).",
+        "request": {
+          "hook_event": "SessionStart|PreInvocation|PreToolUse|PostToolUse|Stop",
+          "conversation_id": "string",
+          "tool_name": "string",
+          "error": "string",
+          "last_user_input": "string",
+          "transcript_path": "string",
+          "workspace": "string",
+          "summary": "string"
+        },
+        "response": {
+          "ok": "boolean"
+        }
+      },
+      "POST /api/notify": {
+        "description": "Pushes a non-blocking status/toast notification and optional spoken summary to CoreS3.",
+        "request": {
+          "title": "string",
+          "summary": "string",
+          "expression": "string (default: happy)",
+          "speak": "boolean (default: true)",
+          "conversation_id": "string (optional)"
+        },
+        "response": {
+          "ok": "boolean"
+        }
+      },
+      "POST /api/review": {
+        "description": "Pushes an interactive review card to CoreS3 and optionally blocks until the user taps an action or speaks a reply.",
+        "request": {
+          "title": "string",
+          "summary": "string",
+          "conversation_id": "string (optional)",
+          "speak": "boolean (default: true)",
+          "wait": "boolean (default: true)",
+          "timeout_s": "integer (default: 180)"
+        },
+        "response": {
+          "ok": "boolean",
+          "review_id": "string",
+          "action": "continue|dismiss|voice_reply|timeout",
+          "transcript": "string"
+        }
+      },
+      "POST /api/face": {
+        "description": "Updates the active face expression, theme, and/or status caption.",
+        "request": {
+          "expression": "string|null",
+          "theme": "string|null",
+          "status": "string|null"
+        },
+        "response": {
+          "ok": "boolean"
+        }
+      },
+      "POST /api/speak": {
+        "description": "Synthesizes speech locally with Piper TTS and streams IMA-ADPCM audio to CoreS3.",
+        "request": {
+          "text": "string"
+        },
+        "response": {
+          "ok": "boolean"
+        }
+      },
+      "GET /api/settings": {
+        "description": "Returns all persisted companion settings plus installed and recommended Piper voice models.",
+        "response": {
+          "ok": "boolean",
+          "settings": "object (18 canonical settings keys)",
+          "installed_voices": "array<string>",
+          "recommended_voices": "array<string>",
+          "config_path": "string",
+          "ble_connected": "boolean"
+        }
+      },
+      "POST /api/settings": {
+        "description": "Validates a partial settings patch, persists to ~/.config/marvin/config.json, hot-reloads speech engines, and pushes hardware keys over BLE via CTRL_RX set_settings.",
+        "request": {
+          "mode": "string (optional, interactive|buddy)",
+          "theme": "string (optional)",
+          "volume": "integer 0..255 (optional)",
+          "muted": "boolean (optional)",
+          "voice": "string (optional)",
+          "tts_enabled": "boolean (optional)",
+          "voice_cues": "boolean (optional)",
+          "speech_rate": "number 0.5..2.0 (optional)",
+          "whisper_model": "string (optional)",
+          "brightness": "integer 10..255 (optional)",
+          "dim_timeout_s": "integer 5..600 (optional)",
+          "sleep_timeout_s": "integer 0..1800 (optional)",
+          "auto_rotate": "boolean (optional)",
+          "rotation": "integer 0..3 (optional)",
+          "vad_silence_ms": "integer 500..4000 (optional)",
+          "speak_on_stop": "boolean (optional)",
+          "auto_review_on_stop": "boolean (optional)",
+          "ble_device_name": "string (optional)"
+        },
+        "response": {
+          "ok": "boolean",
+          "updated": "array<string>",
+          "settings": "object",
+          "pushed_to_device": "boolean"
+        }
+      }
+    }
+  },
+  "settings_schema": {
+    "config_path": "~/.config/marvin/config.json",
+    "device_synced_keys": [
+      "theme",
+      "volume",
+      "muted",
+      "brightness",
+      "dim_timeout_s",
+      "sleep_timeout_s",
+      "auto_rotate",
+      "rotation",
+      "vad_silence_ms"
+    ],
+    "fields": {
+      "mode": {"type": "string", "enum": ["interactive", "buddy"], "default": "interactive"},
+      "theme": {"type": "string", "enum": ["cyber_bot", "marvin", "pixel_buddy", "orb_wave"], "default": "cyber_bot"},
+      "volume": {"type": "integer", "min": 0, "max": 255, "default": 152},
+      "muted": {"type": "boolean", "default": false},
+      "voice": {"type": "string", "default": "en_US-lessac-medium"},
+      "tts_enabled": {"type": "boolean", "default": true},
+      "voice_cues": {"type": "boolean", "default": true},
+      "speech_rate": {"type": "number", "min": 0.5, "max": 2.0, "default": 1.0},
+      "whisper_model": {"type": "string", "enum": ["tiny.en", "base.en", "small.en", "medium.en", "tiny", "base", "small"], "default": "base.en"},
+      "brightness": {"type": "integer", "min": 10, "max": 255, "default": 200},
+      "dim_timeout_s": {"type": "integer", "min": 5, "max": 600, "default": 20},
+      "sleep_timeout_s": {"type": "integer", "min": 0, "max": 1800, "default": 60},
+      "auto_rotate": {"type": "boolean", "default": true},
+      "rotation": {"type": "integer", "min": 0, "max": 3, "default": 1},
+      "vad_silence_ms": {"type": "integer", "min": 500, "max": 4000, "default": 1200},
+      "speak_on_stop": {"type": "boolean", "default": true},
+      "auto_review_on_stop": {"type": "boolean", "default": true},
+      "ble_device_name": {"type": "string", "default": "Marvin-CoreS3"}
+    }
+  }
+}

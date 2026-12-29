@@ -1,0 +1,48 @@
+# ESP-IDF build & managed component artifacts
+firmware/build/
+firmware/managed_components/
+firmware/dependencies.lock
+firmware/sdkconfig
+firmware/sdkconfig.old
+*.bin
+*.elf
+*.map
+*.o
+*.d
+
+# Python & daemon virtualenvs / build caches
+daemon/.venv/
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Voice models & raw media dumps
+*.onnx
+*.onnx.json
+*.wav
+*.pcm
+*.mp3
+
+# Secrets & local runtime configuration
+.env
+.env.*
+*.pem
+*.key
+*secret*
+*token*
+config.local.json
+.marvin/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/

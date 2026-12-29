@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marvin-daemon"
+version = "0.1.0"
+description = "Local BLE companion daemon for M5Stack CoreS3 + Antigravity (local Whisper STT, Piper TTS, HTTP IPC)"
+requires-python = ">=3.10"
+dependencies = [
+    "bleak>=0.22.0",
+    "aiohttp>=3.9.0",
+    "faster-whisper>=1.0.0",
+    "piper-tts>=1.2.0",
+    "numpy>=1.26.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[project.scripts]
+marvin-daemon = "marvin_daemon.main:cli_main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["marvin_daemon*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
