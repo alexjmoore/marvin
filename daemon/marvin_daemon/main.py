@@ -55,7 +55,7 @@ from .protocol import (
     make_set_settings,
 )
 from .speech import SpeechEngine
-from .state import DaemonState, ReviewCard
+from .state import DaemonState, DeskTimer, ReviewCard
 
 logger = logging.getLogger(__name__)
 
@@ -302,6 +302,7 @@ class MarvinDaemon:
 
     async def stop(self) -> None:
         logger.info("Shutting down marvin-daemon...")
+        self.cancel_desk_timer()
         self.state.cancel_all_reviews(action="timeout")
 
         for task in list(self._bg_tasks):
@@ -328,6 +329,7 @@ class MarvinDaemon:
     ) -> str:
         """Speak a rotating Buddy cue (using RAM cache when cues enabled, else TTS fallback)."""
         phrase = self.cues.next_phrase(category) or fallback
+        self.state.last_spoken_text = phrase
         if send_toast:
             await self._send_toast(phrase)
         if not self.config.tts_enabled or self.state.muted or not self.ble.is_connected:
@@ -348,6 +350,38 @@ class MarvinDaemon:
                 return phrase
         await self._speak_text(phrase)
         return phrase
+
+    def cancel_desk_timer(self) -> DeskTimer | None:
+        """Cancel any active local Buddy desk timer."""
+        timer = self.state.active_timer
+        self.state.active_timer = None
+        if timer is not None and timer.task is not None and not timer.task.done():
+            timer.task.cancel()
+        return timer
+
+    def start_desk_timer(self, duration_s: float, label: str) -> DeskTimer:
+        """Start a single cancellable asyncio desk timer that chimes when complete."""
+        self.cancel_desk_timer()
+        dur = max(0.05, float(duration_s))
+        ends_at = time.monotonic() + dur
+
+        async def _timer_wait() -> None:
+            await asyncio.sleep(dur)
+            cur = self.state.active_timer
+            if cur is not None and cur.ends_at_monotonic == ends_at:
+                self.state.active_timer = None
+            msg = f"Time's up! Your {label} timer is finished."
+            await self._push_state(expression="happy", status="Timer done!")
+            await self._send_toast("Timer done!")
+            await self._speak_text(msg)
+            self._schedule_buddy_relax(self._buddy_relax_delay_s)
+
+        task = self._spawn(_timer_wait(), name=f"marvin-timer-{label}")
+        timer = DeskTimer(
+            label=label, duration_s=dur, ends_at_monotonic=ends_at, task=task
+        )
+        self.state.active_timer = timer
+        return timer
 
     def _cancel_buddy_relax(self) -> None:
         if self._buddy_relax_task is not None and not self._buddy_relax_task.done():
@@ -394,7 +428,10 @@ class MarvinDaemon:
 
     async def _speak_text(self, text: str) -> bool:
         clean = condense_text_for_device(text, max_chars=360)
-        if not clean or not self.config.tts_enabled or self.state.muted:
+        if not clean:
+            return False
+        self.state.last_spoken_text = clean
+        if not self.config.tts_enabled or self.state.muted:
             return False
 
         async with self._speak_lock:

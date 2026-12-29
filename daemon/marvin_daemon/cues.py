@@ -99,9 +99,83 @@ DEFAULT_CUE_PHRASES: dict[str, tuple[str, ...]] = {
         "Why do programmers prefer dark mode? Because light attracts bugs.",
         "There are ten kinds of people: those who understand binary, and those who don't.",
         "I told my Wi-Fi a joke, but it didn't get the connection.",
+        "A SQL query walks into a bar, sees two tables, and asks: may I join you?",
         "My battery is fine, though I do have a brain the size of a planet.",
+        "Why did the developer go broke? Because he used up all his cache.",
+        "How many programmers does it take to change a light bulb? None — that's a hardware problem.",
+        "Debugging is like being a detective in a crime movie where you are also the murderer.",
+        "I'd tell you a UDP joke, but you might not get it.",
+        "A git commit walks into a bar and says: sorry, I'm just here to resolve a conflict.",
+    ),
+    "buddy_how_are_you": (
+        "Tip-top and ready when you are.",
+        "Living the dream on your desk.",
+        "All systems cosy and nominal.",
+        "Splendid, thanks for asking!",
+        "Tickety-boo! Couldn't be better.",
+    ),
+    "buddy_empathy": (
+        "Take a quick breather — grab a cuppa, I'll watch the agents for you.",
+        "One step at a time. You've got this!",
+        "Fancy a quick joke or a five minute break timer?",
+        "Deep breath. Even the best engineers hit a bumpy patch.",
+    ),
+    "buddy_praise": (
+        "Aw, you're making my LEDs blush.",
+        "Why thank you! I do try my best.",
+        "Flattery will get you everywhere.",
+        "Cheers! That brightened my pixels.",
+    ),
+    "buddy_testing": (
+        "Loud and clear — reading you five by five!",
+        "All ears. Well, one tiny microphone.",
+        "Hearing you loud and clear!",
+        "Mic check passed with flying colours!",
+    ),
+    "buddy_goodbye": (
+        "Cheerio! I'll hold down the desk.",
+        "See you in a bit — tap me if you need me.",
+        "Catch you later! I'll keep an eye on things.",
+    ),
+    "buddy_pep_talk": (
+        "You're doing brilliantly — keep that momentum rolling!",
+        "Small steps add up fast. You've totally got this.",
+        "Ship it! Future you is already grateful.",
+        "Honestly? You're smashing it today.",
+        "Trust the process — your code is in very good hands.",
+    ),
+    "buddy_eight_ball": (
+        "Signs point to yes.",
+        "I'd go for it!",
+        "Hmm, maybe sleep on that one.",
+        "Definitely yes.",
+        "Outlook is surprisingly bright.",
+        "My circuits say ask again after a cuppa.",
+        "Better not right now.",
+        "Yes, without a shadow of a doubt!",
+    ),
+    "buddy_fallback": (
+        "I'm in buddy mode — ask me for status, a timer, a joke, or say interactive mode to chat.",
+        "Not quite sure on that one! Try status, battery, a quick joke, or flip a coin.",
+        "I'm just keeping your desk company right now. Say interactive mode if you'd like to start a full chat!",
+        "Hmm, that's beyond my desk-toy brain — ask for status, time, a pep talk, or say interactive mode.",
     ),
 }
+
+# Snappy button/event categories warmed up at startup; conversational pools cache on demand.
+WARMUP_PRIORITY_CATEGORIES: tuple[str, ...] = (
+    "listen_prompt",
+    "submitted",
+    "review_continue",
+    "review_dismiss",
+    "theme_cyber_bot",
+    "theme_marvin",
+    "theme_pixel_buddy",
+    "theme_orb_wave",
+    "buddy_start",
+    "buddy_error",
+    "buddy_done",
+)
 
 
 class VoiceCueBank:
@@ -231,15 +305,25 @@ class VoiceCueBank:
         speech: SpeechEngine,
         *,
         adpcm_bytes: int = DEFAULT_ADPCM_PAYLOAD_BYTES,
+        categories: Sequence[str] | None = None,
     ) -> int:
-        """Pre-synthesize and pre-encode all unique cue phrases in RAM."""
+        """Pre-synthesize and pre-encode snappy cue phrases in RAM."""
         gen = self._generation
         unique_phrases: list[str] = []
         seen: set[str] = set()
-        # Prioritize listen_prompt first so BtnA is instant immediately after startup
-        ordered_cats = ["listen_prompt"] + [
-            c for c in self._phrases.keys() if c != "listen_prompt"
-        ]
+        if categories is not None:
+            ordered_cats = list(categories)
+        else:
+            # Warm priority button/status cues if present; otherwise warm all custom phrases
+            matching_priority = [c for c in WARMUP_PRIORITY_CATEGORIES if c in self._phrases]
+            ordered_cats = (
+                matching_priority
+                if matching_priority
+                else (
+                    ["listen_prompt"]
+                    + [c for c in self._phrases.keys() if c != "listen_prompt"]
+                )
+            )
         for cat in ordered_cats:
             for phrase in self._phrases.get(cat, ()):
                 if phrase not in seen:

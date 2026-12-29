@@ -33,10 +33,12 @@ Switch modes anytime via `marvin_update_settings(mode="buddy"|"interactive")`, C
   - Finished turns and agent checkpoints display interactive **Review Cards** with `[Continue]`, `[Speak]`, and `[Dismiss]` actions.
 - **Desktop Buddy Mode (`mode: "buddy"`)**:
   - Lively desktop buddy toy that keeps the full-screen vibrant animated face visible (no intrusive Review Cards on `Stop` hooks) and tracks status across **all** concurrent Antigravity conversations (celebrating finished tasks while seamlessly returning to `working` if other tasks are still running).
-  - Handles fast, **100% local voice commands** without spawning new Antigravity conversations:
-    - **Multi-conversation status**: *"status"*, *"what's happening"*, *"progress"*, *"tasks"*
-    - **Device controls**: *"cyber / marvin / pixel / orb"* or *"switch face"*, *"louder / quieter / max volume"*, *"mute / unmute"*, *"brighter / dimmer"*, *"auto rotate on/off"*
-    - **Quick info & personality**: *"battery"*, *"what time is it"*, *"hello"*, *"thanks"*, *"sleep / wake up"*, *"tell me a joke"*
+  - Handles fast, **100% local voice interactions** with short-term buddy memory and mood awareness — never spawning new Antigravity conversations:
+    - **Multi-conversation status & recall**: *"status"*, *"what's happening"*, *"progress"*, *"what finished"*, *"last update"*, *"repeat that"*
+    - **Voice timers & Pomodoro**: *"set a timer for 5 minutes"*, *"30 second timer"*, *"pomodoro"* (25 min focus timer), *"how much time left"*, *"cancel timer"*
+    - **Natural small talk & mood-aware check-ins**: *"how are you?"* (adapts to low battery or running tasks), *"good morning / afternoon / evening"*, *"who are you?"*, *"I'm tired / stuck / stressed"* (warm encouragement), *"can you hear me?"*, *"you're awesome"*, *"goodbye"*
+    - **Desk-toy fun & decisions**: *"tell me a joke"* (plus *"another one"* follow-up!), *"give me a pep talk"*, *"flip a coin"*, *"roll a dice / d20 / d100"*, *"yes or no / should I ...?"* (magic 8-ball)
+    - **Device controls & info**: *"cyber / marvin / pixel / orb"* or *"switch face"*, *"louder / quieter / max volume"*, *"mute / unmute"*, *"brighter / dimmer"*, *"auto rotate on/off"*, *"battery"*, *"what time is it?"*, *"what's the date?"*
     - **Mode switch**: *"interactive mode"* to resume full Antigravity voice sessions
 
 ---

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import random
 import tempfile
 import time
 import unittest
@@ -372,7 +373,8 @@ class TestBuddyMode(unittest.IsolatedAsyncioTestCase):
         # 7. Unrecognized command stays strictly local (NEVER spawns Antigravity!)
         res_unk = await handle_buddy_command("refactor the entire database schema", self.daemon)
         self.assertEqual(res_unk.intent, "unknown")
-        self.assertIn("buddy mode", res_unk.reply.lower())
+        self.assertEqual(res_unk.toast, "Buddy mode")
+        self.assertTrue(len(res_unk.reply) > 10)
 
         # 8. Mode switch buddy -> interactive -> voice switch back to buddy via BLE voice_end
         res_int = await handle_buddy_command("switch to interactive mode", self.daemon)
@@ -388,6 +390,136 @@ class TestBuddyMode(unittest.IsolatedAsyncioTestCase):
         await self._wait_until(lambda: any("38 percent" in t for t in self.spoken_texts))
 
         # ZERO Antigravity CLI dispatches across all commands!
+        self.assertEqual(self.agy.calls, [])
+
+    async def test_mood_aware_small_talk_mini_games_memory_and_varied_fallback(self) -> None:
+        rng = random.Random(42)
+
+        # Mood-aware "how are you?": 1) low battery (not charging)
+        self.daemon.state.update_device_telemetry({"battery_pct": 15, "charging": False})
+        r_low = await handle_buddy_command("How are you?", self.daemon)
+        self.assertEqual(r_low.intent, "how_are_you")
+        self.assertEqual(r_low.expression, "sleepy")
+        self.assertIn("15 percent", r_low.reply)
+
+        # 2) healthy battery + running tasks
+        self.daemon.state.update_device_telemetry({"battery_pct": 85, "charging": True})
+        self.daemon.state.update_conversation_status(
+            "conv-busy", workspace="/work/marvin", status="working", last_tool="Editing code"
+        )
+        r_busy = await handle_buddy_command("How's it going?", self.daemon)
+        self.assertEqual(r_busy.intent, "how_are_you")
+        self.assertEqual(r_busy.expression, "working")
+        self.assertIn("1 active task", r_busy.reply)
+
+        # 3) healthy battery + idle
+        self.daemon.state.update_conversation_status(
+            "conv-busy", workspace="/work/marvin", status="done", last_summary="Deployed cleanly."
+        )
+        r_idle = await handle_buddy_command("Doing alright?", self.daemon)
+        self.assertEqual(r_idle.intent, "how_are_you")
+        self.assertEqual(r_idle.expression, "happy")
+
+        # "what finished" / "last update"
+        r_last = await handle_buddy_command("What finished?", self.daemon)
+        self.assertEqual(r_last.intent, "last_update")
+        self.assertIn("Deployed cleanly.", r_last.reply)
+
+        # Time-of-day greetings, self-intro, empathy, praise, testing, goodbye
+        self.assertEqual((await handle_buddy_command("Good morning", self.daemon)).intent, "greeting_morning")
+        self.assertEqual((await handle_buddy_command("Good afternoon", self.daemon)).intent, "greeting_afternoon")
+        self.assertEqual((await handle_buddy_command("Good evening", self.daemon)).intent, "greeting_evening")
+        self.assertEqual((await handle_buddy_command("Who are you?", self.daemon)).intent, "who_are_you")
+        self.assertEqual((await handle_buddy_command("I'm tired", self.daemon)).intent, "empathy")
+        self.assertEqual((await handle_buddy_command("You're cute", self.daemon)).intent, "praise")
+        self.assertEqual((await handle_buddy_command("Can you hear me?", self.daemon)).intent, "testing")
+        self.assertEqual((await handle_buddy_command("See you later", self.daemon)).intent, "goodbye")
+
+        # Date & day
+        r_date = await handle_buddy_command(
+            "What's the date?", self.daemon, now=datetime(2026, 12, 29, 18, 25)
+        )
+        self.assertEqual(r_date.intent, "date")
+        self.assertIn("Tuesday, December 29", r_date.reply)
+
+        # Coin flip, d6/d20 dice, magic 8-ball, pep talk
+        r_coin = await handle_buddy_command("Flip a coin", self.daemon, rng=rng)
+        self.assertEqual(r_coin.intent, "coin_flip")
+        self.assertIn(r_coin.reply, ("Heads!", "Tails!"))
+
+        r_d6 = await handle_buddy_command("Roll a die", self.daemon, rng=rng)
+        self.assertEqual(r_d6.intent, "dice_roll")
+        self.assertIn("d6", r_d6.toast)
+
+        r_d20 = await handle_buddy_command("Roll a d20", self.daemon, rng=rng)
+        self.assertEqual(r_d20.intent, "dice_roll")
+        self.assertIn("d20", r_d20.reply)
+
+        r_8 = await handle_buddy_command("Should I deploy right now?", self.daemon)
+        self.assertEqual(r_8.intent, "eight_ball")
+
+        r_pep1 = await handle_buddy_command("Give me a pep talk", self.daemon)
+        self.assertEqual(r_pep1.intent, "pep_talk")
+        r_pep2 = await handle_buddy_command("Another one", self.daemon)
+        self.assertEqual(r_pep2.intent, "pep_talk")
+        self.assertNotEqual(r_pep1.reply, r_pep2.reply)
+
+        # "another one" after a joke gives a different joke, and "repeat that" repeats it!
+        r_j1 = await handle_buddy_command("Tell me a joke", self.daemon)
+        self.assertEqual(r_j1.intent, "joke")
+        r_j2 = await handle_buddy_command("Another one", self.daemon)
+        self.assertEqual(r_j2.intent, "joke")
+        self.assertNotEqual(r_j1.reply, r_j2.reply)
+
+        r_rep = await handle_buddy_command("Repeat that", self.daemon)
+        self.assertEqual(r_rep.intent, "repeat")
+        self.assertEqual(r_rep.reply, r_j2.reply)
+
+        # Varied natural fallback never repeats back-to-back and never calls AgyBridge
+        fb1 = await handle_buddy_command("obscure quantum query one", self.daemon)
+        fb2 = await handle_buddy_command("obscure quantum query two", self.daemon)
+        fb3 = await handle_buddy_command("obscure quantum query three", self.daemon)
+        self.assertEqual({fb1.intent, fb2.intent, fb3.intent}, {"unknown"})
+        self.assertEqual(len({fb1.reply, fb2.reply, fb3.reply}), 3)
+        self.assertEqual(self.agy.calls, [])
+
+    async def test_buddy_desk_timers_set_status_cancel_and_fire(self) -> None:
+        # Set 5 minute timer via voice words
+        r_set = await handle_buddy_command("Set a timer for five minutes", self.daemon)
+        self.assertEqual(r_set.intent, "timer_set")
+        self.assertIsNotNone(self.daemon.state.active_timer)
+        assert self.daemon.state.active_timer is not None
+        self.assertAlmostEqual(self.daemon.state.active_timer.duration_s, 300.0)
+
+        # Check remaining time
+        r_st = await handle_buddy_command("How much time left?", self.daemon)
+        self.assertEqual(r_st.intent, "timer_status")
+        self.assertIn("minute", r_st.reply)
+
+        # Cancel timer
+        r_can = await handle_buddy_command("Cancel timer", self.daemon)
+        self.assertEqual(r_can.intent, "timer_cancel")
+        self.assertIsNone(self.daemon.state.active_timer)
+
+        # Pomodoro shortcut
+        r_pom = await handle_buddy_command("Start a pomodoro", self.daemon)
+        self.assertEqual(r_pom.intent, "timer_set")
+        assert self.daemon.state.active_timer is not None
+        self.assertEqual(self.daemon.state.active_timer.label, "Pomodoro")
+        self.assertAlmostEqual(self.daemon.state.active_timer.duration_s, 1500.0)
+        self.daemon.cancel_desk_timer()
+
+        # Verify actual timer firing wakes happy + toast + spoken completion
+        self.spoken_texts.clear()
+        self.transport.sent_ctrl_messages.clear()
+        self.daemon.start_desk_timer(0.05, "quick")
+        await self._wait_until(
+            lambda: any("Time's up!" in t for t in self.spoken_texts), timeout=2.0
+        )
+        self.assertIsNone(self.daemon.state.active_timer)
+        self.assertTrue(
+            any(m.get("type") == "toast" and "Timer done!" in m.get("text", "") for m in self.transport.sent_ctrl_messages)
+        )
         self.assertEqual(self.agy.calls, [])
 
 

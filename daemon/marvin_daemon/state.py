@@ -59,6 +59,26 @@ class ReviewCard:
 
 
 @dataclass
+class DeskTimer:
+    """Active local desk timer managed by Marvin in Buddy mode."""
+
+    label: str
+    duration_s: float
+    ends_at_monotonic: float
+    task: asyncio.Task[Any] | None = field(default=None, repr=False)
+
+    def remaining_seconds(self) -> float:
+        return max(0.0, self.ends_at_monotonic - time.monotonic())
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "duration_s": self.duration_s,
+            "remaining_s": round(self.remaining_seconds(), 1),
+        }
+
+
+@dataclass
 class ConversationStatus:
     """Live per-conversation status tracked across all Antigravity workspaces."""
 
@@ -176,6 +196,9 @@ class DaemonState:
 
         self.desktop_bridge: DesktopBridgeState = DesktopBridgeState()
         self.conversations: dict[str, ConversationStatus] = {}
+        self.last_spoken_text: str = ""
+        self.last_buddy_topic: str = ""
+        self.active_timer: DeskTimer | None = None
         self._stop_hook_seen: dict[str, float] = {}
         self._review_used_in_conv: dict[str, float] = {}
         self._review_ended_in_conv: dict[str, float] = {}
@@ -235,6 +258,14 @@ class DaemonState:
             for c in self.conversations.values()
             if c.status in ("thinking", "working") and c.updated_ts >= cutoff
         ]
+
+    def latest_finished_conversation(self) -> ConversationStatus | None:
+        finished = [
+            c for c in self.conversations.values() if c.status in ("done", "error")
+        ]
+        if not finished:
+            return None
+        return max(finished, key=lambda c: c.updated_ts)
 
     def summarize_all_conversations(
         self, *, extra_running: int | None = None
@@ -569,5 +600,6 @@ class DaemonState:
             "active_workspace": self.active_workspace,
             "recent_conversations": list(self.recent_conversations),
             "conversations_summary": self.summarize_all_conversations(),
+            "active_timer": self.active_timer.to_dict() if self.active_timer else None,
             "pending_reviews": [card.to_public_dict() for card in self._reviews.values()],
         }

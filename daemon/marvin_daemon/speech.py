@@ -21,8 +21,8 @@ from .config import DaemonConfig
 logger = logging.getLogger(__name__)
 
 WHISPER_INITIAL_PROMPT = (
-    "Marvin, buddy mode, interactive mode, status, battery, volume, "
-    "mute, unmute, cyber, pixel, orb, auto rotate, Antigravity."
+    "Marvin, buddy mode, interactive mode, status, battery, timer, joke, coin, dice, "
+    "volume, mute, unmute, cyber, pixel, orb, auto rotate, Antigravity."
 )
 
 
